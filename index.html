@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鏡片度數訂單</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #17202a;
+    --muted: #68727d;
+    --border: #d8dee5;
+    --accent: #1668c4;
+    --accent-dark: #0f529e;
+    --accent-soft: #e3eefb;
+    --danger: #c0392b;
+    --wheel-item: 40px;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
+      "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;
+  }
+  button { font: inherit; cursor: pointer; }
+  button:disabled { cursor: default; }
+
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  /* ---------- 主頁 ---------- */
+  #mainView {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px
+             calc(10px + env(safe-area-inset-bottom));
+  }
+  #mainView::-webkit-scrollbar { display: none; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .topbar h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
+  #detailsBtn {
+    border: 1px solid var(--accent);
+    background: var(--card);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 9px 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #detailsBtn .badge {
+    display: inline-block;
+    min-width: 24px;
+    padding: 1px 6px;
+    margin-left: 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+  }
+  #detailsBtn.pulse { animation: pulse .35s ease; }
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+  }
+  .panel-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 0 8px;
+    letter-spacing: .06em;
+  }
+  .panel.attention { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(192,57,43,.18); }
+
+  #lensSelect {
+    width: 100%;
+    height: 48px;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--text);
+  }
+
+  .refractive-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .refractive-grid button {
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .refractive-grid button:nth-child(5),
+  .refractive-grid button:nth-child(6) { grid-column: span 2; }
+  .refractive-grid button.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .refractive-grid button:disabled {
+    background: #eef1f4;
+    color: #b3bcc5;
+    border-color: #e3e8ed;
+    text-decoration: line-through;
+  }
+
+  .degree-block { padding-bottom: 12px; }
+  .degree-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .degree-head .panel-label { margin: 0; }
+  .degree-value { font-size: 20px; font-weight: 800; color: var(--accent-dark); }
+  .degree-grid {
+    display: grid;
+    grid-template-columns: 1.18fr .82fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .range-grid { display: grid; gap: 6px; }
+  .range-grid.sph { grid-template-columns: 1fr 1fr; }
+  .range-grid.cyl { grid-template-columns: 1fr; }
+  .range-grid button {
+    min-height: 38px;
+    padding: 4px 2px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    white-space: nowrap;
+  }
+  .range-grid button.selected {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-dark);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .wheel-wrap {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fbfcfd;
+    overflow: hidden;
+    min-height: 118px;
+  }
+  .wheel {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    /* 上下留白由程式依實際高度設定，讓第一個和最後一個度數都能停在正中間 */
+  }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel-item {
+    height: var(--wheel-item);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    scroll-snap-align: center;
+    font-size: 18px;
+    font-weight: 600;
+    color: #9aa5b1;
+    user-select: none;
+  }
+  .wheel-item.selected { color: var(--accent-dark); font-size: 21px; font-weight: 800; }
+  .wheel-center {
+    position: absolute;
+    left: 6px; right: 6px;
+    top: 50%;
+    height: var(--wheel-item);
+    transform: translateY(-50%);
+    border-top: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    border-radius: 6px;
+    background: rgba(22,104,196,.06);
+    pointer-events: none;
+  }
+  .wheel-fade-top, .wheel-fade-bottom {
+    position: absolute; left: 0; right: 0; height: 34px; pointer-events: none; z-index: 1;
+  }
+  .wheel-fade-top { top: 0; background: linear-gradient(#fbfcfd, rgba(251,252,253,0)); }
+  .wheel-fade-bottom { bottom: 0; background: linear-gradient(rgba(251,252,253,0), #fbfcfd); }
+
+  .summary-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--accent-soft);
+    border: 1px solid #bfd6f2;
+  }
+  .summary-main { min-width: 0; }
+  .summary-name { font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .summary-degrees { font-size: 15px; color: var(--accent-dark); font-weight: 700; margin-top: 2px; }
+  .qty-stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+  .qty-stepper button {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--accent);
+    background: #fff;
+    color: var(--accent-dark);
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .qty-stepper .qty { min-width: 34px; text-align: center; font-size: 19px; font-weight: 800; }
+
+  #addBtn {
+    flex: none;
+    height: 56px;
+    border: none;
+    border-radius: 14px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    box-shadow: 0 4px 14px rgba(22,104,196,.28);
+  }
+  #addBtn:active { background: var(--accent-dark); }
+
+  /* ---------- 訂單明細 ---------- */
+  #detailsView {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px
+             calc(14px + env(safe-area-inset-bottom));
+  }
+  #detailsView[hidden], #mainView[hidden] { display: none; }
+  .back-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    border-radius: 999px;
+    padding: 9px 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .details-total { font-weight: 800; color: var(--accent-dark); white-space: nowrap; }
+
+  .group-card { padding: 0; overflow: hidden; }
+  .group-head {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #eef3f9;
+    padding: 10px 12px;
+    font-size: 18px; font-weight: 800;
+  }
+  .group-head .subtotal { font-size: 14px; color: var(--muted); font-weight: 700; }
+  .order-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-top: 1px solid #edf0f3;
+  }
+  .order-degrees { font-weight: 700; font-size: 16px; }
+  .order-degrees small { display: block; color: var(--muted); font-weight: 600; font-size: 12px; }
+  .row-stepper { display: flex; align-items: center; gap: 4px; }
+  .row-stepper button {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--border); background: #fff;
+    font-size: 17px; font-weight: 800; line-height: 1;
+  }
+  .row-stepper .qty { min-width: 30px; text-align: center; font-weight: 800; }
+  .delete-btn {
+    border: none; background: transparent; color: var(--danger);
+    font-weight: 700; padding: 8px 2px;
+  }
+  .empty-state {
+    text-align: center; color: var(--muted);
+    padding: 42px 16px; font-size: 16px;
+  }
+  .details-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px;
+    position: sticky; bottom: 0;
+    padding: 8px 0 2px;
+    background: linear-gradient(rgba(244,246,248,0), var(--bg) 30%);
+  }
+  .details-actions button {
+    height: 52px; border-radius: 12px; font-size: 17px; font-weight: 800;
+  }
+  #tableBtn { border: none; background: var(--accent); color: #fff; }
+  #clearBtn { border: 1px solid var(--danger); background: #fff; color: var(--danger); }
+  .details-actions button:disabled { opacity: .38; }
+
+  /* ---------- 彈窗與提示 ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(15,23,32,.55);
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .modal-backdrop[hidden] { display: none; }
+  .modal {
+    background: #fff; border-radius: 16px; padding: 20px;
+    width: 100%; max-width: 420px;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 19px; }
+  .modal p { margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions button { height: 48px; border-radius: 11px; font-weight: 800; font-size: 16px; }
+  .btn-cancel { border: 1px solid var(--border); background: #fff; }
+  .btn-danger { border: none; background: var(--danger); color: #fff; }
+
+  #tableModal { align-items: flex-start; overflow-y: auto; padding: 12px; }
+  .table-modal-inner { width: 100%; max-width: 480px; margin: 0 auto; }
+  .table-modal-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    color: #fff; font-weight: 700; padding: 4px 2px 10px;
+  }
+  .table-modal-bar button {
+    border: none; border-radius: 999px; padding: 8px 16px; font-weight: 800;
+    background: #fff; color: var(--text);
+  }
+  #tableImage { width: 100%; display: block; border-radius: 8px; background: #fff; }
+  .table-hint { color: #dbe5ef; text-align: center; font-size: 14px; padding: 10px 4px 2px; }
+
+  #toast {
+    position: fixed; z-index: 50;
+    left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 16px);
+    max-width: calc(100vw - 32px);
+    background: #17202a; color: #fff;
+    border-radius: 999px;
+    padding: 11px 18px;
+    font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; gap: 14px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,.28);
+    text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: none; }
+  #toast button {
+    border: none; background: transparent; color: #7fc0ff;
+    font-weight: 800; padding: 6px 2px; font-size: 15px;
+    pointer-events: auto;
+  }
+
+  .config-error {
+    margin: 24px 16px; padding: 18px;
+    background: #fff; border: 1px solid var(--danger); border-radius: 12px;
+    color: var(--danger); font-weight: 700; line-height: 1.6;
+  }
+
+  @media (max-height: 720px) {
+    :root { --wheel-item: 36px; }
+    #mainView { gap: 6px; }
+    .panel { padding: 8px 10px; }
+    #lensSelect { height: 44px; }
+    .refractive-grid button { height: 40px; }
+    .range-grid button { min-height: 34px; }
+    .wheel-wrap { min-height: 104px; }
+    #addBtn { height: 52px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- 第一頁：主頁 -->
+  <main id="mainView">
+    <div class="topbar">
+      <h1>鏡片度數訂單</h1>
+      <button id="detailsBtn" type="button">訂單明細<span class="badge" id="badge">0</span></button>
+    </div>
+
+    <section class="panel">
+      <p class="panel-label">鏡片種類</p>
+      <select id="lensSelect" aria-label="鏡片種類"></select>
+    </section>
+
+    <section class="panel" id="refractivePanel">
+      <p class="panel-label">折射率</p>
+      <div class="refractive-grid" id="refractiveGrid"></div>
+    </section>
+
+    <section class="panel degree-block">
+      <div class="degree-head">
+        <p class="panel-label">球面度數 SPH</p>
+        <span class="degree-value" id="sphValue">0.00</span>
+      </div>
+      <div class="degree-grid">
+        <div class="range-grid sph" id="sphRanges"></div>
+        <div class="wheel-wrap">
+          <div class="wheel" id="sphWheel" role="listbox" aria-label="球面度數"></div>
+          <div class="wheel-fade-top"></div>
+          <div class="wheel-fade-bottom"></div>
+          <div class="wheel-center"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel degree-block">
+      <div class="degree-head">
+        <p class="panel-label">散光度數 CYL</p>
+        <span class="degree-value" id="cylValue">0.00</span>
+      </div>
+      <div class="degree-grid">
+        <div class="range-grid cyl" id="cylRanges"></div>
+        <div class="wheel-wrap">
+          <div class="wheel" id="cylWheel" role="listbox" aria-label="散光度數"></div>
+          <div class="wheel-fade-top"></div>
+          <div class="wheel-fade-bottom"></div>
+          <div class="wheel-center"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel summary-card">
+      <div class="summary-main">
+        <div class="summary-name" id="summaryName">請選折射率</div>
+        <div class="summary-degrees" id="summaryDegrees">SPH 0.00 / CYL 0.00</div>
+      </div>
+      <div class="qty-stepper" aria-label="數量">
+        <button type="button" id="qtyMinus" aria-label="數量減少">−</button>
+        <span class="qty" id="qtyValue">1</span>
+        <button type="button" id="qtyPlus" aria-label="數量增加">＋</button>
+      </div>
+    </section>
+
+    <button id="addBtn" type="button">加入訂單</button>
+  </main>
+
+  <!-- 第二頁：訂單明細 -->
+  <section id="detailsView" hidden>
+    <div class="topbar">
+      <button class="back-btn" id="backBtn" type="button">← 回到主頁</button>
+      <span class="details-total" id="detailsTotal">共 0 片</span>
+    </div>
+    <div id="groups"></div>
+    <div class="details-actions">
+      <button id="tableBtn" type="button">產生表格圖</button>
+      <button id="clearBtn" type="button">清除所有訂單</button>
+    </div>
+  </section>
+</div>
+
+<!-- 表格圖預覽 -->
+<div class="modal-backdrop" id="tableModal" hidden>
+  <div class="table-modal-inner">
+    <div class="table-modal-bar">
+      <span>訂單表格圖</span>
+      <button type="button" id="tableCloseBtn">關閉</button>
+    </div>
+    <img id="tableImage" alt="鏡片訂單表格圖">
+    <div class="table-hint">長按圖片可儲存，或截圖後貼到 LINE</div>
+  </div>
+</div>
+
+<!-- 二次確認 -->
+<div class="modal-backdrop" id="confirmModal" hidden>
+  <div class="modal" role="alertdialog" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">清除所有訂單？</h2>
+    <p id="confirmText">全部訂單紀錄都會被清空。</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="confirmCancelBtn" type="button">取消</button>
+      <button class="btn-danger" id="confirmOkBtn" type="button">確認清除</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var config = window.LENS_ORDER_CONFIG;
+  if (!config || !Array.isArray(config.lensTypes) || !config.lensTypes.length) {
+    document.getElementById("app").innerHTML =
+      '<div class="config-error">找不到 config.js 的設定。<br>' +
+      '請確認 config.js 和 index.html 放在同一個資料夾，再重新整理。</div>';
+    return;
+  }
+
+  /* 度數一律用「0.25 的倍數」整數儲存，例如 -4.25 存成 -17，避免小數誤差。
+     區間的 start 是最靠近 0 的一端，點區間時滾輪從 start 開始。 */
+  var SPH_RANGES = [
+    { label: "+4.25~+6.00",   start: 17,  end: 24 },
+    { label: "0~+4.00",       start: 0,   end: 16 },
+    { label: "-0.25~-4.00",   start: -1,  end: -16 },
+    { label: "-4.25~-6.00",   start: -17, end: -24 },
+    { label: "-6.25~-10.00",  start: -25, end: -40 },
+    { label: "-10.25~-15.00", start: -41, end: -60 }
+  ];
+  var CYL_RANGES = [
+    { label: "0",           start: 0,  end: 0 },
+    { label: "-0.25~-2.00", start: -1, end: -8 },
+    { label: "-2.25~-4.00", start: -9, end: -16 }
+  ];
+
+  var STORAGE_KEY = "lensOrderApp.v1";
+
+  var state = {
+    orders: [],
+    lensName: config.lensTypes[0].name,
+    refractive: null,              // 目前選的折射率 value，未選為 null
+    refractiveByLens: {},          // 每種鏡片記住自己上次用的折射率
+    sphQ: 0,
+    cylQ: 0,
+    quantity: 1
+  };
+  var storageOk = true;
+
+  /* ---------- 小工具 ---------- */
+  function $(id) { return document.getElementById(id); }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function formatDegree(q, alwaysSign) {
+    var v = (Math.abs(q) / 4).toFixed(2);
+    if (q > 0) return "+" + v;
+    if (q < 0) return "-" + v;
+    return alwaysSign ? "0.00" : "0.00";
+  }
+  function rangeValues(range) {
+    var values = [];
+    var step = range.end >= range.start ? 1 : -1;
+    for (var q = range.start; step > 0 ? q <= range.end : q >= range.end; q += step) {
+      values.push(q);
+    }
+    return values;
+  }
+  function findRangeIndex(ranges, q) {
+    for (var i = 0; i < ranges.length; i++) {
+      var lo = Math.min(ranges[i].start, ranges[i].end);
+      var hi = Math.max(ranges[i].start, ranges[i].end);
+      if (q >= lo && q <= hi) return i;
+    }
+    return -1;
+  }
+  function lensByName(name) {
+    for (var i = 0; i < config.lensTypes.length; i++) {
+      if (config.lensTypes[i].name === name) return config.lensTypes[i];
+    }
+    return null;
+  }
+  function refractiveOption(value) {
+    for (var i = 0; i < config.refractiveOptions.length; i++) {
+      if (config.refractiveOptions[i].value === value) return config.refractiveOptions[i];
+    }
+    return null;
+  }
+  function outputNameFor(lens, refractive) {
+    if (!lens || !refractive) return null;
+    if (lens.outputNames && lens.outputNames[refractive]) {
+      return lens.outputNames[refractive];
+    }
+    var opt = refractiveOption(refractive);
+    return (opt ? opt.output : refractive) + lens.name;
+  }
+  function totalPieces() {
+    return state.orders.reduce(function (sum, o) { return sum + o.qty; }, 0);
+  }
+
+  /* ---------- 保存 / 讀取 ---------- */
+  function save() {
+    if (!storageOk) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        orders: state.orders,
+        selection: {
+          lensName: state.lensName,
+          refractiveByLens: state.refractiveByLens,
+          sphQ: state.sphQ,
+          cylQ: state.cylQ
+        }
+      }));
+    } catch (e) {
+      storageOk = false;
+      showToast("此環境無法保存訂單，重新整理後會消失");
+    }
+  }
+  function load() {
+    var raw = null;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {
+      storageOk = false;
+    }
+    if (!raw) return;
+    try {
+      var data = JSON.parse(raw);
+      if (Array.isArray(data.orders)) {
+        state.orders = data.orders.filter(function (o) {
+          return o && o.outputName && isFinite(o.sphQ) && isFinite(o.cylQ) && o.qty > 0;
+        });
+      }
+      var sel = data.selection || {};
+      if (sel.lensName && lensByName(sel.lensName)) state.lensName = sel.lensName;
+      if (sel.refractiveByLens && typeof sel.refractiveByLens === "object") {
+        Object.keys(sel.refractiveByLens).forEach(function (name) {
+          var lens = lensByName(name);
+          var value = sel.refractiveByLens[name];
+          if (lens && lens.allowedRefractive.indexOf(value) !== -1) {
+            state.refractiveByLens[name] = value;
+          }
+        });
+      }
+      if (isFinite(sel.sphQ) && findRangeIndex(SPH_RANGES, sel.sphQ) !== -1) state.sphQ = sel.sphQ;
+      if (isFinite(sel.cylQ) && findRangeIndex(CYL_RANGES, sel.cylQ) !== -1) state.cylQ = sel.cylQ;
+    } catch (e) {
+      /* 資料損壞就從空白開始，不讓程式掛掉 */
+    }
+  }
+
+  /* ---------- 提示訊息 ---------- */
+  var toastTimer = null;
+  function showToast(message, actionLabel, actionFn) {
+    var toast = $("toast");
+    toast.innerHTML = "";
+    var span = document.createElement("span");
+    span.textContent = message;
+    toast.appendChild(span);
+    if (actionLabel && actionFn) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = actionLabel;
+      btn.addEventListener("click", function () {
+        hideToast();
+        actionFn();
+      });
+      toast.appendChild(btn);
+    }
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, actionFn ? 5000 : 2200);
+  }
+  function hideToast() { $("toast").classList.remove("show"); }
+
+  /* ---------- 滾輪 ---------- */
+  function createWheel(el, onChange) {
+    var values = [];
+    var selectedIndex = 0;
+    var scrollTimer = null;
+    var programmatic = false;
+
+    function itemHeight() {
+      var first = el.querySelector(".wheel-item");
+      return first ? first.offsetHeight : 40;
+    }
+    function adjustPadding() {
+      var pad = Math.max(0, (el.clientHeight - itemHeight()) / 2);
+      el.style.paddingTop = pad + "px";
+      el.style.paddingBottom = pad + "px";
+    }
+    window.addEventListener("resize", function () {
+      if (!values.length) return;
+      adjustPadding();
+      programmatic = true;
+      el.scrollTop = selectedIndex * itemHeight();
+      setTimeout(function () { programmatic = false; }, 60);
+    });
+    function paint() {
+      var items = el.children;
+      for (var i = 0; i < items.length; i++) {
+        items[i].classList.toggle("selected", i === selectedIndex);
+      }
+    }
+    function setIndex(index, smooth, notify) {
+      index = Math.max(0, Math.min(values.length - 1, index));
+      var changed = index !== selectedIndex;
+      selectedIndex = index;
+      paint();
+      programmatic = true;
+      el.scrollTo({ top: index * itemHeight(), behavior: smooth ? "smooth" : "auto" });
+      setTimeout(function () { programmatic = false; }, smooth ? 350 : 60);
+      if (notify && changed) onChange(values[selectedIndex]);
+      return values[selectedIndex];
+    }
+
+    el.addEventListener("scroll", function () {
+      if (programmatic || !values.length) return;
+      var index = Math.round(el.scrollTop / itemHeight());
+      index = Math.max(0, Math.min(values.length - 1, index));
+      if (index !== selectedIndex) {
+        selectedIndex = index;
+        paint();
+        onChange(values[selectedIndex]);
+      }
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(function () {
+        /* 停下來後對齊最近的度數 */
+        programmatic = true;
+        el.scrollTo({ top: selectedIndex * itemHeight(), behavior: "smooth" });
+        setTimeout(function () { programmatic = false; }, 300);
+      }, 90);
+    }, { passive: true });
+
+    return {
+      build: function (newValues, selectedValue) {
+        values = newValues.slice();
+        el.innerHTML = "";
+        values.forEach(function (q, i) {
+          var item = document.createElement("div");
+          item.className = "wheel-item";
+          item.textContent = formatDegree(q);
+          item.setAttribute("role", "option");
+          item.addEventListener("click", function () { setIndex(i, true, true); });
+          el.appendChild(item);
+        });
+        var idx = values.indexOf(selectedValue);
+        selectedIndex = idx === -1 ? 0 : idx;
+        paint();
+        adjustPadding();
+        requestAnimationFrame(function () {
+          adjustPadding();
+          programmatic = true;
+          el.scrollTop = selectedIndex * itemHeight();
+          setTimeout(function () { programmatic = false; }, 60);
+        });
+        return values[selectedIndex];
+      },
+      value: function () { return values[selectedIndex]; }
+    };
+  }
+
+  /* ---------- 度數區間 ---------- */
+  function setupDegree(ranges, rangesEl, wheelEl, valueEl, initialQ, onDegreeChange) {
+    var currentRange = findRangeIndex(ranges, initialQ);
+    if (currentRange === -1) currentRange = 0;
+    var wheel = createWheel(wheelEl, function (q) {
+      valueEl.textContent = formatDegree(q);
+      onDegreeChange(q);
+    });
+
+    var buttons = ranges.map(function (range, i) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = range.label;
+      btn.addEventListener("click", function () { selectRange(i, true); });
+      rangesEl.appendChild(btn);
+      return btn;
+    });
+
+    function selectRange(i, resetToStart) {
+      currentRange = i;
+      buttons.forEach(function (btn, j) {
+        btn.classList.toggle("selected", j === i);
+      });
+      var values = rangeValues(ranges[i]);
+      var q = wheel.build(values, resetToStart ? ranges[i].start : initialQ);
+      valueEl.textContent = formatDegree(q);
+      onDegreeChange(q);
+    }
+
+    selectRange(currentRange, false);
+    return { selectRange: selectRange };
+  }
+
+  /* ---------- 主頁畫面更新 ---------- */
+  function currentLens() { return lensByName(state.lensName); }
+
+  function resolveRefractiveForLens(lens) {
+    var remembered = state.refractiveByLens[lens.name];
+    if (remembered && lens.allowedRefractive.indexOf(remembered) !== -1) {
+      return remembered;
+    }
+    if (lens.allowedRefractive.length === 1) {
+      state.refractiveByLens[lens.name] = lens.allowedRefractive[0];
+      return lens.allowedRefractive[0];
+    }
+    return null;
+  }
+
+  function renderRefractive() {
+    var lens = currentLens();
+    var grid = $("refractiveGrid");
+    grid.innerHTML = "";
+    config.refractiveOptions.forEach(function (opt) {
+      var allowed = lens.allowedRefractive.indexOf(opt.value) !== -1;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = opt.label;
+      btn.disabled = !allowed;
+      btn.classList.toggle("selected", allowed && state.refractive === opt.value);
+      btn.setAttribute("aria-pressed", state.refractive === opt.value ? "true" : "false");
+      btn.addEventListener("click", function () {
+        state.refractive = opt.value;
+        state.refractiveByLens[lens.name] = opt.value;
+        $("refractivePanel").classList.remove("attention");
+        renderRefractive();
+        renderSummary();
+        save();
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function renderSummary() {
+    var lens = currentLens();
+    var name = outputNameFor(lens, state.refractive);
+    $("summaryName").textContent = name || (lens.name + "（請選折射率）");
+    $("summaryDegrees").textContent =
+      "SPH " + formatDegree(state.sphQ) + " / CYL " + formatDegree(state.cylQ);
+    $("qtyValue").textContent = state.quantity;
+  }
+
+  function renderBadge(pulse) {
+    $("badge").textContent = totalPieces();
+    if (pulse) {
+      var btn = $("detailsBtn");
+      btn.classList.remove("pulse");
+      void btn.offsetWidth;
+      btn.classList.add("pulse");
+    }
+  }
+
+  /* ---------- 訂單明細 ---------- */
+  function groupedOrders() {
+    var groups = {};
+    var order = [];
+    state.orders.forEach(function (o) {
+      if (!groups[o.outputName]) {
+        groups[o.outputName] = {
+          outputName: o.outputName,
+          lensName: o.lensName,
+          refractive: parseFloat(o.refractive) || 0,
+          items: [],
+          subtotal: 0
+        };
+        order.push(groups[o.outputName]);
+      }
+      groups[o.outputName].items.push(o);
+      groups[o.outputName].subtotal += o.qty;
+    });
+    order.forEach(function (g) {
+      g.items.sort(function (a, b) {
+        return (b.sphQ - a.sphQ) || (b.cylQ - a.cylQ);
+      });
+    });
+    order.sort(function (a, b) {
+      var ai = config.lensTypes.findIndex(function (l) { return l.name === a.lensName; });
+      var bi = config.lensTypes.findIndex(function (l) { return l.name === b.lensName; });
+      if (ai === -1) ai = 999;
+      if (bi === -1) bi = 999;
+      return (ai - bi) || (a.refractive - b.refractive) ||
+        a.outputName.localeCompare(b.outputName);
+    });
+    return order;
+  }
+
+  function renderDetails() {
+    var groups = groupedOrders();
+    var container = $("groups");
+    $("detailsTotal").textContent = "共 " + totalPieces() + " 片";
+    $("tableBtn").disabled = state.orders.length === 0;
+    $("clearBtn").disabled = state.orders.length === 0;
+
+    if (!groups.length) {
+      container.innerHTML = '<div class="panel empty-state">目前沒有訂單<br>回到主頁加入第一筆吧</div>';
+      return;
+    }
+
+    container.innerHTML = groups.map(function (g) {
+      var rows = g.items.map(function (o) {
+        return '<div class="order-row">' +
+          '<div class="order-degrees">SPH ' + formatDegree(o.sphQ) +
+            ' / CYL ' + formatDegree(o.cylQ) + '</div>' +
+          '<div class="row-stepper">' +
+            '<button type="button" data-action="minus" data-id="' + o.id + '" aria-label="數量減少">−</button>' +
+            '<span class="qty">' + o.qty + '</span>' +
+            '<button type="button" data-action="plus" data-id="' + o.id + '" aria-label="數量增加">＋</button>' +
+          '</div>' +
+          '<button type="button" class="delete-btn" data-action="delete" data-id="' + o.id + '">刪除</button>' +
+        '</div>';
+      }).join("");
+      return '<section class="panel group-card">' +
+        '<div class="group-head"><span>' + escapeHtml(g.outputName) + '</span>' +
+        '<span class="subtotal">小計 ' + g.subtotal + ' 片</span></div>' +
+        rows + '</section>';
+    }).join("");
+  }
+
+  function removeOrder(id, message) {
+    var index = state.orders.findIndex(function (o) { return o.id === id; });
+    if (index === -1) return;
+    var removed = state.orders[index];
+    state.orders.splice(index, 1);
+    save();
+    renderBadge(false);
+    renderDetails();
+    showToast(message || "已刪除一筆", "復原", function () {
+      state.orders.splice(Math.min(index, state.orders.length), 0, removed);
+      save();
+      renderBadge(false);
+      renderDetails();
+    });
+  }
+
+  /* ---------- 表格圖 ---------- */
+  function drawTableImage() {
+    var groups = groupedOrders();
+    var scale = 2;
+    var width = 760;
+    var margin = 36;
+    var tableWidth = width - margin * 2;
+    var titleH = 86;
+    var groupH = 48;
+    var headH = 40;
+    var rowH = 42;
+    var subtotalH = 42;
+    var totalH = 58;
+    var height = titleH + totalH + margin;
+    groups.forEach(function (g) {
+      height += groupH + headH + g.items.length * rowH + subtotalH + 14;
+    });
+
+    var canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    var ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#17202a";
+    ctx.textBaseline = "middle";
+
+    var now = new Date();
+    var dateText = now.getFullYear() + "-" +
+      String(now.getMonth() + 1).padStart(2, "0") + "-" +
+      String(now.getDate()).padStart(2, "0");
+
+    ctx.font = "800 34px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("鏡片訂單", margin, 42);
+    ctx.font = "600 22px sans-serif";
+    ctx.fillStyle = "#68727d";
+    ctx.textAlign = "right";
+    ctx.fillText(dateText, width - margin, 42);
+    ctx.fillStyle = "#17202a";
+
+    var colX = [margin, margin + tableWidth * 0.38, margin + tableWidth * 0.72];
+    var colW = [tableWidth * 0.38, tableWidth * 0.34, tableWidth * 0.28];
+    var y = titleH;
+
+    function cell(text, col, rowY, rowHeight, align, bold, size) {
+      ctx.font = (bold ? "800 " : "600 ") + (size || 24) + "px sans-serif";
+      ctx.textAlign = align || "center";
+      var x = align === "left" ? colX[col] + 16 :
+              align === "right" ? colX[col] + colW[col] - 16 :
+              colX[col] + colW[col] / 2;
+      ctx.fillText(text, x, rowY + rowHeight / 2);
+    }
+    function border(rowY, rowHeight) {
+      ctx.strokeStyle = "#d8dee5";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(margin, rowY, tableWidth, rowHeight);
+      ctx.beginPath();
+      ctx.moveTo(colX[1], rowY); ctx.lineTo(colX[1], rowY + rowHeight);
+      ctx.moveTo(colX[2], rowY); ctx.lineTo(colX[2], rowY + rowHeight);
+      ctx.stroke();
+    }
+
+    groups.forEach(function (g) {
+      ctx.fillStyle = "#e8eff7";
+      ctx.fillRect(margin, y, tableWidth, groupH);
+      ctx.strokeStyle = "#d8dee5";
+      ctx.strokeRect(margin, y, tableWidth, groupH);
+      ctx.fillStyle = "#17202a";
+      ctx.font = "800 27px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(g.outputName, margin + 16, y + groupH / 2);
+      y += groupH;
+
+      ctx.fillStyle = "#f5f7fa";
+      ctx.fillRect(margin, y, tableWidth, headH);
+      border(y, headH);
+      ctx.fillStyle = "#68727d";
+      cell("SPH", 0, y, headH, "center", true, 21);
+      cell("CYL", 1, y, headH, "center", true, 21);
+      cell("數量", 2, y, headH, "center", true, 21);
+      ctx.fillStyle = "#17202a";
+      y += headH;
+
+      g.items.forEach(function (o) {
+        border(y, rowH);
+        cell(formatDegree(o.sphQ), 0, y, rowH, "center", false, 25);
+        cell(formatDegree(o.cylQ), 1, y, rowH, "center", false, 25);
+        cell(String(o.qty), 2, y, rowH, "center", true, 25);
+        y += rowH;
+      });
+
+      border(y, subtotalH);
+      cell("小計", 0, y, subtotalH, "right", true, 22);
+      cell(g.subtotal + " 片", 2, y, subtotalH, "center", true, 23);
+      y += subtotalH + 14;
+    });
+
+    ctx.fillStyle = "#17202a";
+    ctx.font = "800 28px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("總計 " + totalPieces() + " 片", width - margin, y + totalH / 2 - 4);
+
+    return canvas.toDataURL("image/png");
+  }
+
+  /* ---------- 初始化 ---------- */
+  load();
+  state.refractive = resolveRefractiveForLens(currentLens());
+
+  var lensSelect = $("lensSelect");
+  config.lensTypes.forEach(function (lens) {
+    var option = document.createElement("option");
+    option.value = lens.name;
+    option.textContent = lens.name;
+    lensSelect.appendChild(option);
+  });
+  lensSelect.value = state.lensName;
+  lensSelect.addEventListener("change", function () {
+    state.lensName = lensSelect.value;
+    state.refractive = resolveRefractiveForLens(currentLens());
+    $("refractivePanel").classList.remove("attention");
+    renderRefractive();
+    renderSummary();
+    save();
+  });
+
+  setupDegree(SPH_RANGES, $("sphRanges"), $("sphWheel"), $("sphValue"), state.sphQ,
+    function (q) { state.sphQ = q; renderSummary(); save(); });
+  setupDegree(CYL_RANGES, $("cylRanges"), $("cylWheel"), $("cylValue"), state.cylQ,
+    function (q) { state.cylQ = q; renderSummary(); save(); });
+
+  $("qtyMinus").addEventListener("click", function () {
+    state.quantity = Math.max(1, state.quantity - 1);
+    renderSummary();
+  });
+  $("qtyPlus").addEventListener("click", function () {
+    state.quantity = Math.min(99, state.quantity + 1);
+    renderSummary();
+  });
+
+  $("addBtn").addEventListener("click", function () {
+    var lens = currentLens();
+    if (!state.refractive || lens.allowedRefractive.indexOf(state.refractive) === -1) {
+      $("refractivePanel").classList.add("attention");
+      showToast("請先選折射率");
+      return;
+    }
+    var outputName = outputNameFor(lens, state.refractive);
+    var existing = null;
+    for (var i = 0; i < state.orders.length; i++) {
+      var o = state.orders[i];
+      if (o.outputName === outputName && o.sphQ === state.sphQ && o.cylQ === state.cylQ) {
+        existing = o;
+        break;
+      }
+    }
+    if (existing) {
+      existing.qty += state.quantity;
+    } else {
+      state.orders.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+        lensName: lens.name,
+        refractive: state.refractive,
+        outputName: outputName,
+        sphQ: state.sphQ,
+        cylQ: state.cylQ,
+        qty: state.quantity
+      });
+    }
+    var addedQty = state.quantity;
+    state.quantity = 1;
+    save();
+    renderBadge(true);
+    renderSummary();
+    showToast("已加入 " + outputName + " " + formatDegree(state.sphQ) +
+      " / " + formatDegree(state.cylQ) + " × " + addedQty);
+  });
+
+  $("detailsBtn").addEventListener("click", function () {
+    renderDetails();
+    $("mainView").hidden = true;
+    $("detailsView").hidden = false;
+    $("detailsView").scrollTop = 0;
+  });
+  $("backBtn").addEventListener("click", function () {
+    $("detailsView").hidden = true;
+    $("mainView").hidden = false;
+  });
+
+  $("groups").addEventListener("click", function (event) {
+    var btn = event.target.closest("button[data-action]");
+    if (!btn) return;
+    var id = btn.getAttribute("data-id");
+    var action = btn.getAttribute("data-action");
+    var order = state.orders.find(function (o) { return o.id === id; });
+    if (!order) return;
+    if (action === "plus") {
+      order.qty = Math.min(999, order.qty + 1);
+      save(); renderBadge(false); renderDetails();
+    } else if (action === "minus") {
+      if (order.qty <= 1) {
+        removeOrder(id, "數量歸零，已刪除一筆");
+      } else {
+        order.qty -= 1;
+        save(); renderBadge(false); renderDetails();
+      }
+    } else if (action === "delete") {
+      removeOrder(id);
+    }
+  });
+
+  $("tableBtn").addEventListener("click", function () {
+    if (!state.orders.length) return;
+    $("tableImage").src = drawTableImage();
+    $("tableModal").hidden = false;
+  });
+  $("tableCloseBtn").addEventListener("click", function () {
+    $("tableModal").hidden = true;
+  });
+  $("tableModal").addEventListener("click", function (event) {
+    if (event.target === this) this.hidden = true;
+  });
+
+  $("clearBtn").addEventListener("click", function () {
+    if (!state.orders.length) return;
+    $("confirmText").textContent =
+      "目前共 " + totalPieces() + " 片，全部訂單紀錄都會被清空。";
+    $("confirmModal").hidden = false;
+  });
+  $("confirmCancelBtn").addEventListener("click", function () {
+    $("confirmModal").hidden = true;
+  });
+  $("confirmOkBtn").addEventListener("click", function () {
+    $("confirmModal").hidden = true;
+    var snapshot = state.orders;
+    state.orders = [];
+    save();
+    renderBadge(false);
+    renderDetails();
+    showToast("已清除所有訂單", "復原", function () {
+      state.orders = snapshot;
+      save();
+      renderBadge(false);
+      renderDetails();
+    });
+  });
+
+  renderRefractive();
+  renderSummary();
+  renderBadge(false);
+  renderDetails();
+})();
+</script>
+</body>
+</html>
