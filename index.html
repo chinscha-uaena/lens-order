@@ -61,7 +61,11 @@
     gap: 10px;
     min-height: 44px;
   }
-  .topbar h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
+  .topbar h1 { font-size: 20px; margin: 0; letter-spacing: .02em; white-space: nowrap; }
+  .topbar h1 .version {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    margin-left: 6px; letter-spacing: .04em; vertical-align: 2px;
+  }
   #detailsBtn {
     border: 1px solid var(--accent);
     background: var(--card);
@@ -114,6 +118,20 @@
     background: #fff;
     color: var(--text);
   }
+  #customNameInput {
+    width: 100%;
+    height: 48px;
+    margin-top: 8px;
+    font-size: 17px;
+    font-weight: 700;
+    padding: 0 12px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--text);
+  }
+  #customNameInput[hidden] { display: none; }
+  #customNameInput::placeholder { color: #9aa5b1; font-weight: 600; }
 
   .refractive-grid {
     display: grid;
@@ -332,6 +350,39 @@
   #tableBtn { border: none; background: var(--accent); color: #fff; }
   #clearBtn { border: 1px solid var(--danger); background: #fff; color: var(--danger); }
   .details-actions button:disabled { opacity: .38; }
+  #outsourceBtn {
+    width: 100%;
+    height: 52px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--muted);
+    font-size: 17px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  #outsourceBtn .check {
+    width: 24px; height: 24px;
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    color: #fff;
+  }
+  #outsourceBtn.selected {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-dark);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  #outsourceBtn.selected .check { background: var(--accent); border-color: var(--accent); }
+  #outsourceBtn:disabled { opacity: .38; }
 
   /* ---------- 彈窗與提示 ---------- */
   .modal-backdrop {
@@ -365,7 +416,7 @@
   #tableImage { width: 100%; display: block; border-radius: 8px; background: #fff; }
   .table-hint { color: #dbe5ef; text-align: center; font-size: 14px; padding: 10px 4px 2px; }
   .table-actions {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    display: grid; grid-template-columns: 1fr; gap: 10px;
     position: sticky; bottom: 0;
     padding: 12px 0 calc(4px + env(safe-area-inset-bottom));
     background: linear-gradient(rgba(15,23,32,0), rgba(15,23,32,.92) 32%);
@@ -375,7 +426,6 @@
     font-size: 17px; font-weight: 800;
   }
   #tableShareBtn { border: none; background: var(--accent); color: #fff; }
-  #tableDownloadBtn { border: none; background: #fff; color: var(--text); }
 
   #toast {
     position: fixed; z-index: 50;
@@ -410,6 +460,7 @@
     #mainView { gap: 6px; }
     .panel { padding: 8px 10px; }
     #lensSelect { height: 44px; }
+    #customNameInput { height: 44px; margin-top: 6px; }
     .refractive-grid button { height: 40px; }
     .range-grid button { min-height: 34px; }
     .wheel-wrap { min-height: 104px; }
@@ -423,13 +474,16 @@
   <!-- 第一頁：主頁 -->
   <main id="mainView">
     <div class="topbar">
-      <h1>鏡片度數訂單</h1>
+      <h1><span id="appName">鏡片訂單助手</span><span class="version" id="appVersion">ver1.02</span></h1>
       <button id="detailsBtn" type="button">訂單明細<span class="badge" id="badge">0</span></button>
     </div>
 
-    <section class="panel">
+    <section class="panel" id="lensPanel">
       <p class="panel-label">鏡片種類</p>
       <select id="lensSelect" aria-label="鏡片種類"></select>
+      <input id="customNameInput" type="text" maxlength="10" hidden
+             placeholder="請輸入鏡片名稱（最多 10 字）"
+             aria-label="自訂鏡片名稱" autocomplete="off" enterkeyhint="done">
     </section>
 
     <section class="panel" id="refractivePanel">
@@ -491,6 +545,9 @@
       <span class="details-total" id="detailsTotal">共 0 片</span>
     </div>
     <div id="groups"></div>
+    <button id="outsourceBtn" type="button" aria-pressed="false">
+      <span class="check" id="outsourceCheck"></span>代工收框
+    </button>
     <div class="details-actions">
       <button id="tableBtn" type="button">產生表格圖</button>
       <button id="clearBtn" type="button">清除所有訂單</button>
@@ -506,10 +563,9 @@
       <button type="button" id="tableCloseBtn">關閉</button>
     </div>
     <img id="tableImage" alt="鏡片訂單表格圖">
-    <div class="table-hint">按「分享圖片」可直接傳到 LINE；「下載圖片」會存到手機</div>
+    <div class="table-hint">按「分享圖片」可儲存到相簿，或直接分享到 LINE</div>
     <div class="table-actions">
       <button type="button" id="tableShareBtn">分享圖片</button>
-      <button type="button" id="tableDownloadBtn">下載圖片</button>
     </div>
   </div>
 </div>
@@ -564,6 +620,8 @@
     lensName: config.lensTypes[0].name,
     refractive: null,              // 目前選的折射率 value，未選為 null
     refractiveByLens: {},          // 每種鏡片記住自己上次用的折射率
+    customName: "",                // 「其他」時使用者輸入的鏡片名稱
+    outsourceFrame: false,         // 明細頁「代工收框」是否選取
     sphQ: 0,
     cylQ: 0,
     quantity: 1
@@ -611,13 +669,18 @@
     }
     return null;
   }
-  function outputNameFor(lens, refractive) {
+  function cleanCustomName(name) {
+    return String(name || "").trim().slice(0, 10);
+  }
+  function outputNameFor(lens, refractive, customName) {
     if (!lens || !refractive) return null;
     if (lens.outputNames && lens.outputNames[refractive]) {
       return lens.outputNames[refractive];
     }
     var opt = refractiveOption(refractive);
-    return (opt ? opt.output : refractive) + lens.name;
+    var typeName = lens.customName ? cleanCustomName(customName) : lens.name;
+    if (!typeName) return null;
+    return (opt ? opt.output : refractive) + typeName;
   }
   function totalPieces() {
     return state.orders.reduce(function (sum, o) { return sum + o.qty; }, 0);
@@ -632,6 +695,8 @@
         selection: {
           lensName: state.lensName,
           refractiveByLens: state.refractiveByLens,
+          customName: state.customName,
+          outsourceFrame: state.outsourceFrame,
           sphQ: state.sphQ,
           cylQ: state.cylQ
         }
@@ -667,6 +732,8 @@
           }
         });
       }
+      if (typeof sel.customName === "string") state.customName = cleanCustomName(sel.customName);
+      state.outsourceFrame = sel.outsourceFrame === true && state.orders.length > 0;
       if (isFinite(sel.sphQ) && findRangeIndex(SPH_RANGES, sel.sphQ) !== -1) state.sphQ = sel.sphQ;
       if (isFinite(sel.cylQ) && findRangeIndex(CYL_RANGES, sel.cylQ) !== -1) state.cylQ = sel.cylQ;
     } catch (e) {
@@ -857,10 +924,26 @@
     });
   }
 
+  function renderCustomNameInput() {
+    var lens = currentLens();
+    var input = $("customNameInput");
+    input.hidden = !lens.customName;
+    if (lens.customName && document.activeElement !== input) {
+      input.value = state.customName;
+    }
+    if (!lens.customName) $("lensPanel").classList.remove("attention");
+  }
+
   function renderSummary() {
     var lens = currentLens();
-    var name = outputNameFor(lens, state.refractive);
-    $("summaryName").textContent = name || (lens.name + "（請選折射率）");
+    var name = outputNameFor(lens, state.refractive, state.customName);
+    if (!name && lens.customName && !cleanCustomName(state.customName)) {
+      $("summaryName").textContent = "其他（請輸入鏡片名稱）";
+    } else if (!name && lens.customName) {
+      $("summaryName").textContent = cleanCustomName(state.customName) + "（請選折射率）";
+    } else {
+      $("summaryName").textContent = name || (lens.name + "（請選折射率）");
+    }
     $("summaryDegrees").textContent =
       "SPH " + formatDegree(state.sphQ) + " / CYL " + formatDegree(state.cylQ);
     $("qtyValue").textContent = state.quantity;
@@ -885,6 +968,7 @@
         groups[o.outputName] = {
           outputName: o.outputName,
           lensName: o.lensName,
+          customName: o.customName || "",
           refractive: parseFloat(o.refractive) || 0,
           items: [],
           subtotal: 0
@@ -904,7 +988,9 @@
       var bi = config.lensTypes.findIndex(function (l) { return l.name === b.lensName; });
       if (ai === -1) ai = 999;
       if (bi === -1) bi = 999;
-      return (ai - bi) || (a.refractive - b.refractive) ||
+      return (ai - bi) ||
+        a.customName.localeCompare(b.customName) ||
+        (a.refractive - b.refractive) ||
         a.outputName.localeCompare(b.outputName);
     });
     return order;
@@ -916,6 +1002,11 @@
     $("detailsTotal").textContent = "共 " + totalPieces() + " 片";
     $("tableBtn").disabled = state.orders.length === 0;
     $("clearBtn").disabled = state.orders.length === 0;
+    var outsourceBtn = $("outsourceBtn");
+    outsourceBtn.disabled = state.orders.length === 0;
+    outsourceBtn.classList.toggle("selected", state.outsourceFrame);
+    outsourceBtn.setAttribute("aria-pressed", state.outsourceFrame ? "true" : "false");
+    $("outsourceCheck").textContent = state.outsourceFrame ? "✓" : "";
 
     if (!groups.length) {
       container.innerHTML = '<div class="panel empty-state">目前沒有訂單<br>回到主頁加入第一筆吧</div>';
@@ -946,12 +1037,15 @@
     var index = state.orders.findIndex(function (o) { return o.id === id; });
     if (index === -1) return;
     var removed = state.orders[index];
+    var removedOutsource = state.outsourceFrame;
     state.orders.splice(index, 1);
+    if (!state.orders.length) state.outsourceFrame = false;
     save();
     renderBadge(false);
     renderDetails();
     showToast(message || "已刪除一筆", "復原", function () {
       state.orders.splice(Math.min(index, state.orders.length), 0, removed);
+      state.outsourceFrame = removedOutsource;
       save();
       renderBadge(false);
       renderDetails();
@@ -971,7 +1065,8 @@
     var rowH = 42;
     var subtotalH = 42;
     var totalH = 58;
-    var height = titleH + totalH + margin;
+    var noteH = state.outsourceFrame ? 56 : 0;
+    var height = titleH + totalH + noteH + margin;
     groups.forEach(function (g) {
       height += groupH + headH + g.items.length * rowH + subtotalH + 14;
     });
@@ -1061,6 +1156,13 @@
     ctx.font = "800 28px sans-serif";
     ctx.textAlign = "right";
     ctx.fillText("總計 " + totalPieces() + " 片", width - margin, y + totalH / 2 - 4);
+    y += totalH;
+
+    if (state.outsourceFrame) {
+      ctx.font = "900 31px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("備註：另代工收框", width / 2, y + noteH / 2 - 4);
+    }
 
     return canvas;
   }
@@ -1111,7 +1213,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast("已下載圖片，可在手機的下載資料夾找到");
+    showToast("此瀏覽器不支援分享，已下載圖片，可在下載資料夾找到");
   }
 
   function shareTableImage() {
@@ -1128,6 +1230,10 @@
   }
 
   /* ---------- 初始化 ---------- */
+  if (config.appName) $("appName").textContent = config.appName;
+  if (config.version) $("appVersion").textContent = "ver" + config.version;
+  document.title = (config.appName || "鏡片訂單助手") +
+    (config.version ? " ver" + config.version : "");
   load();
   state.refractive = resolveRefractiveForLens(currentLens());
 
@@ -1143,9 +1249,29 @@
     state.lensName = lensSelect.value;
     state.refractive = resolveRefractiveForLens(currentLens());
     $("refractivePanel").classList.remove("attention");
+    renderCustomNameInput();
     renderRefractive();
     renderSummary();
     save();
+  });
+
+  var customNameInput = $("customNameInput");
+  customNameInput.addEventListener("input", function () {
+    state.customName = customNameInput.value.slice(0, 10);
+    if (cleanCustomName(state.customName)) {
+      $("lensPanel").classList.remove("attention");
+    }
+    renderSummary();
+    save();
+  });
+  customNameInput.addEventListener("blur", function () {
+    state.customName = cleanCustomName(state.customName);
+    customNameInput.value = state.customName;
+    renderSummary();
+    save();
+  });
+  customNameInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") customNameInput.blur();
   });
 
   setupDegree(SPH_RANGES, $("sphRanges"), $("sphWheel"), $("sphValue"), state.sphQ,
@@ -1164,12 +1290,19 @@
 
   $("addBtn").addEventListener("click", function () {
     var lens = currentLens();
+    if (lens.customName && !cleanCustomName(state.customName)) {
+      $("lensPanel").classList.add("attention");
+      showToast("請先輸入鏡片名稱");
+      $("customNameInput").focus();
+      return;
+    }
     if (!state.refractive || lens.allowedRefractive.indexOf(state.refractive) === -1) {
       $("refractivePanel").classList.add("attention");
       showToast("請先選折射率");
       return;
     }
-    var outputName = outputNameFor(lens, state.refractive);
+    state.customName = cleanCustomName(state.customName);
+    var outputName = outputNameFor(lens, state.refractive, state.customName);
     var existing = null;
     for (var i = 0; i < state.orders.length; i++) {
       var o = state.orders[i];
@@ -1184,6 +1317,7 @@
       state.orders.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
         lensName: lens.name,
+        customName: lens.customName ? state.customName : "",
         refractive: state.refractive,
         outputName: outputName,
         sphQ: state.sphQ,
@@ -1233,6 +1367,13 @@
     }
   });
 
+  $("outsourceBtn").addEventListener("click", function () {
+    if (!state.orders.length) return;
+    state.outsourceFrame = !state.outsourceFrame;
+    save();
+    renderDetails();
+  });
+
   $("tableBtn").addEventListener("click", function () {
     if (!state.orders.length) return;
     prepareTableImage(drawTableImage()).then(function () {
@@ -1241,7 +1382,6 @@
     });
   });
   $("tableShareBtn").addEventListener("click", shareTableImage);
-  $("tableDownloadBtn").addEventListener("click", downloadTableImage);
   $("tableCloseBtn").addEventListener("click", function () {
     $("tableModal").hidden = true;
   });
@@ -1261,18 +1401,22 @@
   $("confirmOkBtn").addEventListener("click", function () {
     $("confirmModal").hidden = true;
     var snapshot = state.orders;
+    var snapshotOutsource = state.outsourceFrame;
     state.orders = [];
+    state.outsourceFrame = false;
     save();
     renderBadge(false);
     renderDetails();
     showToast("已清除所有訂單", "復原", function () {
       state.orders = snapshot;
+      state.outsourceFrame = snapshotOutsource;
       save();
       renderBadge(false);
       renderDetails();
     });
   });
 
+  renderCustomNameInput();
   renderRefractive();
   renderSummary();
   renderBadge(false);
