@@ -364,6 +364,18 @@
   }
   #tableImage { width: 100%; display: block; border-radius: 8px; background: #fff; }
   .table-hint { color: #dbe5ef; text-align: center; font-size: 14px; padding: 10px 4px 2px; }
+  .table-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    position: sticky; bottom: 0;
+    padding: 12px 0 calc(4px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(15,23,32,0), rgba(15,23,32,.92) 32%);
+  }
+  .table-actions button {
+    height: 54px; border-radius: 13px;
+    font-size: 17px; font-weight: 800;
+  }
+  #tableShareBtn { border: none; background: var(--accent); color: #fff; }
+  #tableDownloadBtn { border: none; background: #fff; color: var(--text); }
 
   #toast {
     position: fixed; z-index: 50;
@@ -494,7 +506,11 @@
       <button type="button" id="tableCloseBtn">關閉</button>
     </div>
     <img id="tableImage" alt="鏡片訂單表格圖">
-    <div class="table-hint">長按圖片可儲存，或截圖後貼到 LINE</div>
+    <div class="table-hint">按「分享圖片」可直接傳到 LINE；「下載圖片」會存到手機</div>
+    <div class="table-actions">
+      <button type="button" id="tableShareBtn">分享圖片</button>
+      <button type="button" id="tableDownloadBtn">下載圖片</button>
+    </div>
   </div>
 </div>
 
@@ -1046,7 +1062,69 @@
     ctx.textAlign = "right";
     ctx.fillText("總計 " + totalPieces() + " 片", width - margin, y + totalH / 2 - 4);
 
-    return canvas.toDataURL("image/png");
+    return canvas;
+  }
+
+  /* 表格圖的分享 / 下載：
+     三星等 Android 瀏覽器長按 data URL 圖片常常沒有「儲存圖片」選項，
+     所以改用 Blob 圖片，並提供明確的分享與下載按鈕，不靠長按。 */
+  var currentTableFile = null;
+  var currentTableUrl = null;
+
+  function tableFileName() {
+    var now = new Date();
+    function pad(n) { return String(n).padStart(2, "0"); }
+    return "鏡片訂單-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+      "-" + pad(now.getHours()) + pad(now.getMinutes()) + ".png";
+  }
+
+  function prepareTableImage(canvas) {
+    return new Promise(function (resolve) {
+      function done(blob) {
+        if (currentTableUrl) URL.revokeObjectURL(currentTableUrl);
+        currentTableFile = new File([blob], tableFileName(), { type: "image/png" });
+        currentTableUrl = URL.createObjectURL(blob);
+        $("tableImage").src = currentTableUrl;
+        resolve();
+      }
+      if (canvas.toBlob) {
+        canvas.toBlob(function (blob) {
+          if (blob) { done(blob); return; }
+          /* 極少數瀏覽器 toBlob 失敗時，退回 data URL 轉 Blob */
+          fetch(canvas.toDataURL("image/png"))
+            .then(function (r) { return r.blob(); })
+            .then(done);
+        }, "image/png");
+      } else {
+        fetch(canvas.toDataURL("image/png"))
+          .then(function (r) { return r.blob(); })
+          .then(done);
+      }
+    });
+  }
+
+  function downloadTableImage() {
+    if (!currentTableUrl || !currentTableFile) return;
+    var a = document.createElement("a");
+    a.href = currentTableUrl;
+    a.download = currentTableFile.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast("已下載圖片，可在手機的下載資料夾找到");
+  }
+
+  function shareTableImage() {
+    if (!currentTableFile) return;
+    var shareData = { files: [currentTableFile], title: "鏡片訂單" };
+    if (navigator.canShare && navigator.canShare(shareData)) {
+      navigator.share(shareData).catch(function (err) {
+        /* 使用者自己取消分享就不打擾；其他錯誤改用下載 */
+        if (err && err.name !== "AbortError") downloadTableImage();
+      });
+    } else {
+      downloadTableImage();
+    }
   }
 
   /* ---------- 初始化 ---------- */
@@ -1157,9 +1235,13 @@
 
   $("tableBtn").addEventListener("click", function () {
     if (!state.orders.length) return;
-    $("tableImage").src = drawTableImage();
-    $("tableModal").hidden = false;
+    prepareTableImage(drawTableImage()).then(function () {
+      $("tableModal").hidden = false;
+      $("tableModal").scrollTop = 0;
+    });
   });
+  $("tableShareBtn").addEventListener("click", shareTableImage);
+  $("tableDownloadBtn").addEventListener("click", downloadTableImage);
   $("tableCloseBtn").addEventListener("click", function () {
     $("tableModal").hidden = true;
   });
